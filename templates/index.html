@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YT Tool — Descargador y Convertidor</title>
+<style>
+  :root { --bg:#0f1115; --card:#181b22; --line:#2a2f3a; --text:#e8eaf0; --muted:#8b93a7; --accent:#ff3d3d; --ok:#3ecf8e; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; display:flex; justify-content:center; padding:40px 16px; }
+  .wrap { width:100%; max-width:640px; }
+  h1 { font-size:1.6rem; margin-bottom:4px; }
+  h1 span { color:var(--accent); }
+  .sub { color:var(--muted); margin-bottom:24px; font-size:.95rem; }
+  .tabs { display:flex; gap:6px; margin-bottom:16px; }
+  .tab { flex:1; padding:12px; background:var(--card); border:1px solid var(--line); color:var(--muted); border-radius:10px; cursor:pointer; font-size:.95rem; font-weight:600; }
+  .tab.active { color:var(--text); border-color:var(--accent); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:22px; }
+  .panel { display:none; } .panel.active { display:block; }
+  label { display:block; font-size:.85rem; color:var(--muted); margin:14px 0 6px; }
+  input[type=text], select { width:100%; padding:12px; background:var(--bg); border:1px solid var(--line); border-radius:8px; color:var(--text); font-size:.95rem; }
+  input[type=file] { width:100%; padding:10px; background:var(--bg); border:1px dashed var(--line); border-radius:8px; color:var(--muted); }
+  .row { display:flex; gap:10px; } .row > * { flex:1; }
+  .seg { display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .seg button { flex:1; padding:10px; background:var(--bg); border:none; color:var(--muted); cursor:pointer; font-weight:600; }
+  .seg button.on { background:var(--accent); color:#fff; }
+  .btn { width:100%; margin-top:18px; padding:13px; background:var(--accent); color:#fff; border:none; border-radius:8px; font-size:1rem; font-weight:700; cursor:pointer; }
+  .btn.sec { background:transparent; border:1px solid var(--line); color:var(--text); margin-top:10px; }
+  .btn:disabled { opacity:.5; cursor:not-allowed; }
+  .preview { display:none; gap:14px; margin-top:16px; padding:12px; background:var(--bg); border-radius:10px; align-items:center; }
+  .preview img { width:140px; border-radius:6px; }
+  .preview b { display:block; font-size:.95rem; margin-bottom:4px; }
+  .preview small { color:var(--muted); }
+  .status { margin-top:14px; font-size:.9rem; min-height:1.2em; color:var(--muted); }
+  .status.err { color:var(--accent); } .status.ok { color:var(--ok); }
+  .hidden { display:none; }
+  .note { margin-top:20px; font-size:.78rem; color:var(--muted); text-align:center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>YT<span>Tool</span></h1>
+  <p class="sub">Descarga videos y audio de YouTube, y convierte entre MP4 y MP3.</p>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="yt">Descargar de YouTube</button>
+    <button class="tab" data-tab="conv">Convertidor</button>
+  </div>
+
+  <!-- ===== DESCARGADOR ===== -->
+  <div class="card panel active" id="yt">
+    <label>URL del video</label>
+    <input type="text" id="url" placeholder="https://www.youtube.com/watch?v=...">
+    <button class="btn sec" id="btnInfo">Ver video</button>
+
+    <div class="preview" id="preview">
+      <img id="thumb" alt="">
+      <div><b id="title"></b><small id="meta"></small></div>
+    </div>
+
+    <label>Formato</label>
+    <div class="seg" id="ytFormat">
+      <button class="on" data-v="mp4">MP4 (video)</button>
+      <button data-v="mp3">MP3 (audio)</button>
+    </div>
+
+    <label>Calidad</label>
+    <select id="quality"></select>
+
+    <button class="btn" id="btnDl">Descargar</button>
+    <div class="status" id="ytStatus"></div>
+  </div>
+
+  <!-- ===== CONVERTIDOR ===== -->
+  <div class="card panel" id="conv">
+    <label>Tipo de conversión</label>
+    <div class="seg" id="convMode">
+      <button class="on" data-v="mp4-to-mp3">MP4 → MP3</button>
+      <button data-v="mp3-to-mp4">MP3 → MP4</button>
+    </div>
+
+    <label id="fileLabel">Archivo MP4</label>
+    <input type="file" id="file" accept="video/mp4,video/*">
+
+    <div id="imgBox" class="hidden">
+      <label>Imagen de portada (opcional — si no, fondo negro)</label>
+      <input type="file" id="image" accept="image/*">
+    </div>
+
+    <label>Calidad de audio</label>
+    <select id="bitrate">
+      <option value="128">128 kbps</option>
+      <option value="192" selected>192 kbps</option>
+      <option value="256">256 kbps</option>
+      <option value="320">320 kbps</option>
+    </select>
+
+    <button class="btn" id="btnConv">Convertir y descargar</button>
+    <div class="status" id="convStatus"></div>
+  </div>
+
+  <p class="note">Úsalo solo con contenido propio, libre o con permiso del autor.</p>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let ytFormat = "mp4", convMode = "mp4-to-mp3", heights = [];
+
+// Tabs
+document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
+  document.querySelectorAll(".tab, .panel").forEach(e => e.classList.remove("active"));
+  t.classList.add("active"); $(t.dataset.tab).classList.add("active");
+});
+
+// Botones segmentados
+function seg(id, cb) {
+  $(id).querySelectorAll("button").forEach(b => b.onclick = () => {
+    $(id).querySelectorAll("button").forEach(x => x.classList.remove("on"));
+    b.classList.add("on"); cb(b.dataset.v);
+  });
+}
+seg("ytFormat", v => { ytFormat = v; fillQuality(); });
+seg("convMode", v => {
+  convMode = v;
+  const toMp4 = v === "mp3-to-mp4";
+  $("fileLabel").textContent = toMp4 ? "Archivo MP3" : "Archivo MP4";
+  $("file").accept = toMp4 ? "audio/mpeg,audio/*" : "video/mp4,video/*";
+  $("file").value = "";
+  $("imgBox").classList.toggle("hidden", !toMp4);
+});
+
+function fillQuality() {
+  const q = $("quality");
+  if (ytFormat === "mp3") {
+    q.innerHTML = ["320","256","192","128"].map(k => `<option value="${k}" ${k==="192"?"selected":""}>${k} kbps</option>`).join("");
+  } else {
+    const list = heights.length ? heights : [1080, 720, 480, 360];
+    q.innerHTML = `<option value="best">Mejor disponible</option>` + list.map(h => `<option value="${h}">${h}p</option>`).join("");
+  }
+}
+fillQuality();
+
+function setStatus(el, msg, cls = "") { el.textContent = msg; el.className = "status " + cls; }
+
+function fmtTime(s) { if (!s) return ""; const m = Math.floor(s / 60), r = String(s % 60).padStart(2, "0"); return `${m}:${r}`; }
+
+function fileNameFrom(res, fallback) {
+  const cd = res.headers.get("Content-Disposition") || "";
+  const star = cd.match(/filename\*=UTF-8''([^;]+)/i);
+  if (star) return decodeURIComponent(star[1]);
+  const plain = cd.match(/filename="?([^";]+)"?/i);
+  return plain ? plain[1] : fallback;
+}
+
+async function saveResponse(res, fallback) {
+  if (!res.ok) {
+    let msg = "Error " + res.status;
+    try { msg = (await res.json()).error || msg; } catch {}
+    throw new Error(msg);
+  }
+  const blob = await res.blob();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = fileNameFrom(res, fallback);
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+// Info del video
+$("btnInfo").onclick = async () => {
+  const url = $("url").value.trim(), st = $("ytStatus");
+  if (!url) return setStatus(st, "Pega una URL primero.", "err");
+  setStatus(st, "Buscando video…");
+  try {
+    const r = await fetch("/api/info?url=" + encodeURIComponent(url));
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    $("thumb").src = d.thumbnail || "";
+    $("title").textContent = d.title;
+    $("meta").textContent = [d.channel, fmtTime(d.duration)].filter(Boolean).join(" · ");
+    $("preview").style.display = "flex";
+    heights = d.heights || []; fillQuality();
+    setStatus(st, "");
+  } catch (e) { setStatus(st, e.message, "err"); }
+};
+
+// Descargar
+$("btnDl").onclick = async () => {
+  const url = $("url").value.trim(), st = $("ytStatus"), btn = $("btnDl");
+  if (!url) return setStatus(st, "Pega una URL primero.", "err");
+  btn.disabled = true;
+  setStatus(st, "Descargando y procesando… puede tardar según la duración.");
+  try {
+    const r = await fetch("/api/download", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url, format: ytFormat, quality: $("quality").value })
+    });
+    await saveResponse(r, "video." + ytFormat);
+    setStatus(st, "¡Listo! Descarga completada.", "ok");
+  } catch (e) { setStatus(st, e.message, "err"); }
+  btn.disabled = false;
+};
+
+// Convertir
+$("btnConv").onclick = async () => {
+  const st = $("convStatus"), btn = $("btnConv"), f = $("file").files[0];
+  if (!f) return setStatus(st, "Selecciona un archivo.", "err");
+  const fd = new FormData();
+  fd.append("file", f); fd.append("mode", convMode); fd.append("bitrate", $("bitrate").value);
+  if (convMode === "mp3-to-mp4" && $("image").files[0]) fd.append("image", $("image").files[0]);
+  btn.disabled = true;
+  setStatus(st, "Convirtiendo…");
+  try {
+    const r = await fetch("/api/convert", { method: "POST", body: fd });
+    await saveResponse(r, convMode === "mp4-to-mp3" ? "audio.mp3" : "video.mp4");
+    setStatus(st, "¡Listo! Archivo convertido.", "ok");
+  } catch (e) { setStatus(st, e.message, "err"); }
+  btn.disabled = false;
+};
+</script>
+</body>
+</html>
