@@ -15,6 +15,21 @@ BASE_TMP = os.path.join(tempfile.gettempdir(), "yt_tool")
 os.makedirs(BASE_TMP, exist_ok=True)
 
 
+@app.after_request
+def cors(resp):
+    # Permite que la versión de GitHub Pages use este servidor local
+    resp.headers["Access-Control-Allow-Origin"] = "*"
+    resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
+    resp.headers["Access-Control-Allow-Private-Network"] = "true"
+    resp.headers["Access-Control-Expose-Headers"] = "Content-Disposition"
+    return resp
+
+
+@app.route("/api/<path:_>", methods=["OPTIONS"])
+def preflight(_):
+    return "", 204
+
+
 def new_workdir():
     d = os.path.join(BASE_TMP, uuid.uuid4().hex)
     os.makedirs(d)

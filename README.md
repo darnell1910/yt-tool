@@ -27,3 +27,9 @@ pip install -U yt-dlp
 ```
 
 Úsalo solo con contenido propio, libre o con permiso del autor.
+
+## Versión web (GitHub Pages)
+https://darnell1910.github.io/yt-tool/
+
+- El **convertidor MP4↔MP3** funciona directo en el navegador (FFmpeg WebAssembly); los archivos no se suben a ningún servidor.
+- La **descarga de YouTube** necesita la app local abierta (`python app.py`); la página la detecta sola.
